@@ -7,6 +7,10 @@ on:
         description: 'Notas de la versión para los testers en Firebase'
         required: false
         default: 'Nueva versión de Endomondo Neo con GPS, Audio Coach, Sensores BLE y Amigos'
+      tester_groups:
+        description: 'Grupos de testers en Firebase (opcional, ej: amigos,testers)'
+        required: false
+        default: ''
   push:
     branches: [main]
 
@@ -18,6 +22,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Node.js LTS (for Firebase CLI)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
 
       - name: Setup Java JDK 17
         uses: actions/setup-java@v4
@@ -42,11 +51,25 @@ jobs:
         run: |
           BT_DIR="$ANDROID_HOME/build-tools/34.0.0"
           ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
+          VERSION_CODE=$((10 + GITHUB_RUN_NUMBER))
+          VERSION_NAME="1.5.${GITHUB_RUN_NUMBER}"
+          echo "Building Endomondo Neo v${VERSION_NAME} (versionCode=${VERSION_CODE})"
+
           cd android-apk-build
           mkdir -p obj bin compiled_res assets/www
           cp ../web-panel/index.html ../web-panel/styles.css ../web-panel/app.js ../web-panel/manifest.json ../web-panel/sw.js assets/www/
           "$BT_DIR/aapt2" compile --dir res -o compiled_res/res.zip
-          "$BT_DIR/aapt2" link -I "$ANDROID_JAR" --manifest AndroidManifest.xml -A assets --java obj --min-sdk-version 26 --target-sdk-version 34 -o bin/EndomondoNeo.unaligned.apk compiled_res/res.zip
+          "$BT_DIR/aapt2" link \
+            -I "$ANDROID_JAR" \
+            --manifest AndroidManifest.xml \
+            -A assets \
+            --java obj \
+            --min-sdk-version 26 \
+            --target-sdk-version 34 \
+            --version-code "$VERSION_CODE" \
+            --version-name "$VERSION_NAME" \
+            -o bin/EndomondoNeo.unaligned.apk \
+            compiled_res/res.zip
           javac -source 1.8 -target 1.8 -bootclasspath "$ANDROID_JAR" -classpath "$ANDROID_JAR" -d obj src/com/endomondoneo/app/MainActivity.java obj/com/endomondoneo/app/R.java
           "$BT_DIR/d8" --lib "$ANDROID_JAR" --output bin obj/com/endomondoneo/app/*.class
           cd bin && zip -q EndomondoNeo.unaligned.apk classes.dex
@@ -61,15 +84,22 @@ jobs:
           name: EndomondoNeo-Firebase-APK
           path: EndomondoNeo.apk
 
-      - name: Upload APK to Firebase App Distribution (if credentials configured)
+      - name: Distribute APK via Firebase App Distribution
         if: ${{ secrets.FIREBASE_ANDROID_APP_ID != '' && secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
-        uses: wzieba/Firebase-Distribution-Github-Action@v1
-        with:
-          appId: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
-          serviceCredentialsFileContent: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          groups: testers
-          file: EndomondoNeo.apk
-          releaseNotes: ${{ github.event.inputs.release_notes || 'Nueva versión automática desde GitHub main' }}
+        env:
+          FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_TESTER_GROUPS: ${{ github.event.inputs.tester_groups || secrets.FIREBASE_TESTER_GROUPS }}
+          RELEASE_NOTES: ${{ github.event.inputs.release_notes || 'Nueva versión automática de Endomondo Neo desde GitHub main' }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > /tmp/firebase-sa.json
+          export GOOGLE_APPLICATION_CREDENTIALS="/tmp/firebase-sa.json"
+          ARGS=(appdistribution:distribute EndomondoNeo.apk --app "$FIREBASE_ANDROID_APP_ID" --release-notes "$RELEASE_NOTES")
+          if [ -n "$FIREBASE_TESTER_GROUPS" ]; then
+            ARGS+=(--groups "$FIREBASE_TESTER_GROUPS")
+          fi
+          npx -y firebase-tools "${ARGS[@]}"
+          rm -f /tmp/firebase-sa.json
 
       - name: Deploy Web App & APK Download Page to Firebase Hosting
         if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
@@ -79,3 +109,23 @@ jobs:
           firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'
           channelId: live
           projectId: endomondo-neo
+
+      - name: Firebase Distribution Summary
+        env:
+          HAS_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID != '' }}
+          HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+        run: |
+          {
+            echo "## 🟢 Endomondo Neo — Resultado de Distribución"
+            echo "- **APK compilado:** \`EndomondoNeo.apk\` (disponible en *Artifacts*)"
+            if [ "$HAS_SA" = "true" ] && [ "$HAS_APP_ID" = "true" ]; then
+              echo "- **Firebase App Distribution:** ✅ Publicado automáticamente"
+            else
+              echo "- **Firebase App Distribution:** ⏸️ Pendiente de configurar secrets en GitHub (\`FIREBASE_ANDROID_APP_ID\` y \`FIREBASE_SERVICE_ACCOUNT\`)"
+            fi
+            if [ "$HAS_SA" = "true" ]; then
+              echo "- **Firebase Hosting:** ✅ Publicado en https://endomondo-neo.web.app"
+            else
+              echo "- **Firebase Hosting:** ⏸️ Pendiente de configurar el secret \`FIREBASE_SERVICE_ACCOUNT\`"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

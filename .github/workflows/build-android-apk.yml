@@ -2,6 +2,16 @@ name: Build Android APK (Endomondo Neo)
 
 on:
   workflow_dispatch:
+    inputs:
+      distribute_to_firebase:
+        description: 'Subir también este APK (Expo) a Firebase App Distribution'
+        type: boolean
+        required: false
+        default: false
+      release_notes:
+        description: 'Notas de la versión para testers'
+        required: false
+        default: 'Compilación Expo Android de Endomondo Neo'
   push:
     branches: [main]
 
@@ -54,3 +64,21 @@ jobs:
         with:
           name: endomondo-neo-android-apk
           path: mobile/android/app/build/outputs/apk/release/*.apk
+
+      - name: Distribute Expo APK via Firebase App Distribution (optional)
+        if: ${{ inputs.distribute_to_firebase == true && secrets.FIREBASE_ANDROID_APP_ID != '' && secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+        env:
+          FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_TESTER_GROUPS: ${{ secrets.FIREBASE_TESTER_GROUPS }}
+          RELEASE_NOTES: ${{ inputs.release_notes || 'Compilación Expo Android de Endomondo Neo' }}
+        run: |
+          APK_FILE="$(find mobile/android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > /tmp/firebase-sa.json
+          export GOOGLE_APPLICATION_CREDENTIALS="/tmp/firebase-sa.json"
+          ARGS=(appdistribution:distribute "$APK_FILE" --app "$FIREBASE_ANDROID_APP_ID" --release-notes "$RELEASE_NOTES")
+          if [ -n "$FIREBASE_TESTER_GROUPS" ]; then
+            ARGS+=(--groups "$FIREBASE_TESTER_GROUPS")
+          fi
+          npx -y firebase-tools "${ARGS[@]}"
+          rm -f /tmp/firebase-sa.json

@@ -1,38 +1,42 @@
 # 🚀 Guía de Distribución de Endomondo Neo con Firebase
 
-Tienes **dos formas complementarias** en tu proyecto **`endomondo-neo`** de Firebase para distribuir la aplicación a tus amigos y testers:
+Tienes **dos formas** de distribuir **Endomondo Neo** a tus móviles y a tus amigos usando tu proyecto **`endomondo-neo`** de Firebase:
 
 ---
 
-## Vía 1: Firebase App Distribution (Subir el `.APK` en 30 segundos y enviar invitaciones a amigos)
+## Opción A: Distribución 100% Automática desde GitHub Actions a Firebase App Distribution + Hosting
 
-**Firebase App Distribution** es la herramienta oficial de Google para distribuir archivos `.apk` a tus amigos sin tener que pasar por la revisión de Google Play Store. Ellos reciben un correo oficial de Firebase o un enlace de invitación para instalar la app y reciben avisos cada vez que subes una actualización.
+Cada vez que se sube un cambio a `main` (o al pulsar **Run workflow** en GitHub Actions), el flujo [firebase-distribute.yml](file:///Users/benjamin.rodriguez/.gemini/antigravity/scratch/endomondo-neo/.github/workflows/firebase-distribute.yml) incrementa automáticamente el `versionCode`, compila y firma `EndomondoNeo.apk`, lo sube a **Firebase App Distribution** y publica la web + enlace de descarga en **`https://endomondo-neo.web.app`**.
 
-### Pasos en tu consola de Firebase:
+Solo necesitas configurar **2 secretos** una única vez en GitHub (**Settings → Secrets and variables → Actions → New repository secret**):
 
-1. **Registrar la App Android en tu proyecto `endomondo-neo`**:
-   - Entra en **Configuración del proyecto** (la rueda dentada ⚙️ arriba a la izquierda → *Configuración del proyecto*).
-   - Abajo, en la sección **Tus apps**, haz clic en el **icono redondo azul de Android (🤖)** (*Añadir app → Android*).
-   - En **Nombre del paquete de Android**, escribe exactamente:
-     ```text
-     com.endomondoneo.app
-     ```
-   - En *Sobrenombre de la app*, pon `Endomondo Neo Android` y pulsa **Registrar app** (puedes pulsar *Siguiente / Omitir* en los pasos siguientes).
+### 1. Obtener `FIREBASE_ANDROID_APP_ID`
+1. Entra en tu proyecto **`endomondo-neo`** en [Firebase Console](https://console.firebase.google.com/project/endomondo-neo/settings/general).
+2. En **Tus apps**, pulsa el icono de **Android (🤖)** y registra la app con el paquete exacto:
+   ```text
+   com.endomondoneo.app
+   ```
+3. Copia el **ID de la app** que aparece en *Configuración de proyecto → Tus apps → Endomondo Neo Android* (tiene el formato `1:177593536458:android:xxxxxxxxxxxx`).
+4. En GitHub (`brodripe/endomondo-neo` → **Settings → Secrets and variables → Actions**), crea el secreto:
+   - **Name**: `FIREBASE_ANDROID_APP_ID`
+   - **Secret**: `1:177593536458:android:xxxxxxxxxxxx`
 
-2. **Subir el APK a Firebase App Distribution**:
-   - En el menú lateral izquierdo de Firebase, despliega **DevOps y participación ▸** (o *Compilación / Lanzamiento y supervisión*) y haz clic en **App Distribution**.
-   - Pulsa **Comenzar** (*Get started*).
-   - En la pestaña **Versiones (Releases)**, **arrastra y suelta** directamente tu archivo [EndomondoNeo-v8.apk](file:///Users/benjamin.rodriguez/.gemini/antigravity/scratch/endomondo-neo/EndomondoNeo-v8.apk).
+### 2. Obtener `FIREBASE_SERVICE_ACCOUNT`
+1. En Firebase Console, ve a **Configuración de proyecto → pestaña Cuentas de servicio** (*Service accounts*).
+2. Pulsa **Generar nueva clave privada** (*Generate new private key*) — se descargará un archivo `.json`.
+3. Abre ese archivo `.json`, copia **todo su contenido** y crea en GitHub el secreto:
+   - **Name**: `FIREBASE_SERVICE_ACCOUNT`
+   - **Secret**: *(pega el JSON completo)*
 
-3. **Invitar a tus amigos**:
-   - Ve a la pestaña **Testers y grupos** → crea un grupo llamado `amigos` o añade los correos `@gmail.com` de tus amigos.
-   - También puedes ir a la pestaña **Enlaces de invitación** → **Nuevo enlace de invitación**: te dará una URL pública de Firebase (`https://appdistribution.firebase.dev/i/...`) que puedes compartir por WhatsApp para que cualquiera de tus amigos se registre y descargue el APK con un toque.
+### 3. (Opcional) Activar App Distribution y crear grupo de testers
+1. En el menú izquierdo de Firebase Console, abre **DevOps y participación → App Distribution** y pulsa **Comenzar**.
+2. En la pestaña **Testers y grupos**, crea un grupo llamado `amigos` y añade tus correos `@gmail.com` (o crea un **Enlace de invitación** en la pestaña *Enlaces de invitación* para enviarlo por WhatsApp).
+3. Si creaste el grupo `amigos`, puedes añadir opcionalmente el secreto `FIREBASE_TESTER_GROUPS` con valor `amigos` en GitHub para que Firebase envíe automáticamente un correo de nueva versión a todo el grupo en cada build.
 
 ---
 
-## Vía 2: Distribución Automática desde GitHub Actions (App Distribution + Firebase Hosting `https://endomondo-neo.web.app`)
+## Opción B: Subida Manual Rápida en Firebase App Distribution (sin configurar secretos)
 
-Ya he dejado configurados en el repositorio:
-- [.firebaserc](file:///Users/benjamin.rodriguez/.gemini/antigravity/scratch/endomondo-neo/.firebaserc) apuntando a tu proyecto `endomondo-neo`.
-- [firebase.json](file:///Users/benjamin.rodriguez/.gemini/antigravity/scratch/endomondo-neo/firebase.json) configurado para servir la aplicación web y el archivo `.apk` con las cabeceras MIME de instalación de Android (`application/vnd.android.package-archive`).
-- [.github/workflows/firebase-distribute.yml](file:///Users/benjamin.rodriguez/.gemini/antigravity/scratch/endomondo-neo/.github/workflows/firebase-distribute.yml): Compila y firma el `.apk` en menos de 30 segundos en cada `push` a GitHub y, si añades los secretos `FIREBASE_ANDROID_APP_ID` y `FIREBASE_SERVICE_ACCOUNT` en tu repositorio de GitHub (*Settings → Secrets and variables → Actions*), lo publica automáticamente tanto en **Firebase App Distribution** como en **`https://endomondo-neo.web.app`**.
+1. Abre **DevOps y participación → App Distribution** en tu consola de Firebase.
+2. En la pestaña **Versiones (Releases)**, arrastra y suelta directamente el archivo **`EndomondoNeo.apk`** (descargado desde GitHub Actions o desde tu Mac).
+3. Copia el **Enlace de invitación** y compártelo por WhatsApp con tus amigos para que instalen la app y reciban avisos de futuras actualizaciones.
