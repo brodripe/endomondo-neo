@@ -75,8 +75,7 @@ jobs:
           cd bin && zip -q EndomondoNeo.unaligned.apk classes.dex
           "$BT_DIR/zipalign" -p -f 4 EndomondoNeo.unaligned.apk EndomondoNeo.aligned.apk
           keytool -genkeypair -v -keystore release.jks -alias endomondo-neo -keyalg RSA -keysize 2048 -validity 10000 -storepass endomondo123 -keypass endomondo123 -dname "CN=Endomondo Neo, OU=Mobile, O=EndomondoNeo, L=Madrid, S=Madrid, C=ES"
-          "$BT_DIR/apksigner" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks release.jks --ks-pass pass:endomondo123 --key-pass pass:endomondo123 --out ../../web-panel/EndomondoNeo.apk EndomondoNeo.aligned.apk
-          cp ../../web-panel/EndomondoNeo.apk ../../EndomondoNeo.apk
+          "$BT_DIR/apksigner" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks release.jks --ks-pass pass:endomondo123 --key-pass pass:endomondo123 --out ../../EndomondoNeo.apk EndomondoNeo.aligned.apk
 
       - name: Upload Compiled APK to GitHub Artifacts
         uses: actions/upload-artifact@v4
