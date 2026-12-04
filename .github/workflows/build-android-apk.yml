@@ -66,13 +66,17 @@ jobs:
           path: mobile/android/app/build/outputs/apk/release/*.apk
 
       - name: Distribute Expo APK via Firebase App Distribution (optional)
-        if: ${{ inputs.distribute_to_firebase == true && secrets.FIREBASE_ANDROID_APP_ID != '' && secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+        if: inputs.distribute_to_firebase == true
         env:
           FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FIREBASE_TESTER_GROUPS: ${{ secrets.FIREBASE_TESTER_GROUPS }}
           RELEASE_NOTES: ${{ inputs.release_notes || 'Compilación Expo Android de Endomondo Neo' }}
         run: |
+          if [ -z "$FIREBASE_ANDROID_APP_ID" ] || [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "Firebase secrets not configured; skipping Firebase App Distribution."
+            exit 0
+          fi
           APK_FILE="$(find mobile/android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > /tmp/firebase-sa.json
           export GOOGLE_APPLICATION_CREDENTIALS="/tmp/firebase-sa.json"

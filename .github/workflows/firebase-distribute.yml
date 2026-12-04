@@ -84,8 +84,25 @@ jobs:
           name: EndomondoNeo-Firebase-APK
           path: EndomondoNeo.apk
 
+      - name: Check Firebase Credentials
+        id: firebase_creds
+        env:
+          FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -n "$FIREBASE_ANDROID_APP_ID" ]; then
+            echo "has_app_id=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_app_id=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "has_service_account=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_service_account=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Distribute APK via Firebase App Distribution
-        if: ${{ secrets.FIREBASE_ANDROID_APP_ID != '' && secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+        if: steps.firebase_creds.outputs.has_app_id == 'true' && steps.firebase_creds.outputs.has_service_account == 'true'
         env:
           FIREBASE_ANDROID_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
@@ -102,7 +119,7 @@ jobs:
           rm -f /tmp/firebase-sa.json
 
       - name: Deploy Web App & APK Download Page to Firebase Hosting
-        if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+        if: steps.firebase_creds.outputs.has_service_account == 'true'
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: '${{ secrets.GITHUB_TOKEN }}'
@@ -112,8 +129,8 @@ jobs:
 
       - name: Firebase Distribution Summary
         env:
-          HAS_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID != '' }}
-          HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+          HAS_APP_ID: ${{ steps.firebase_creds.outputs.has_app_id }}
+          HAS_SA: ${{ steps.firebase_creds.outputs.has_service_account }}
         run: |
           {
             echo "## 🟢 Endomondo Neo — Resultado de Distribución"
